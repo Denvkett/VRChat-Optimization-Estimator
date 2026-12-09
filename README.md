@@ -46,3 +46,20 @@ Microsoft Clarity receives:
 - `variant`: `A` or `B`
 - `variant_source`: `new`, `returning` or `preview` (filter out `preview` when reading results)
 - events `login_demo`, `login_form`, `login_vrchat` and `register`, showing how each visitor got into the app
+
+### Measured task: "log in and check an avatar's lights or quality"
+
+The A/B test compares how many visitors in each version complete this task, and how fast. It counts once per visit (browser tab) when a logged-in visitor on an avatar page:
+
+- opens the **?** explanation next to **Lights**, or
+- rests the pointer on the **Lights** row (or a Lights item in "What to fix first") or the **Overall Performance Rank** panel for 1.5 seconds, or
+- scrolls the page and then keeps one of those on screen for 1.5 seconds.
+
+Just landing on an avatar page doesn't count, because the quality panel is already on screen on most desktops.
+
+When it completes, Clarity receives:
+- `clarity("set", "time_to_complete", "0-10s" | "10-30s" | "30-60s" | "60s+")`, measured from page load, so logging in is included
+- `clarity("set", "completed_via", ...)`: `quality`, `quality_hover`, `lights`, `lights_hover` or `lights_tip`
+- `clarity("event", "completed")`
+
+In Clarity, filter by the `variant` tag (and leave out `variant_source` = `preview`), then compare the `completed` event and `time_to_complete` between A and B.

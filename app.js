@@ -421,6 +421,63 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
   /** Send a custom event to Microsoft Clarity, if it loaded. */
   const track = name => { try { if (typeof window.clarity === 'function') window.clarity('event', name); } catch (e) { /* analytics is optional */ } };
 
+  /* ---- Measured task: log in, open an avatar, and look at its Lights stat or its overall quality ----
+     Completes once per visit (browser tab) when a logged-in visitor on an avatar page:
+       • opens the Lights "?" explanation, or
+       • rests the pointer on the Lights row/fix item or the Overall Performance Rank panel for TASK_DWELL ms, or
+       • scrolls the page and then keeps one of those on screen (60%+) for TASK_DWELL ms.
+     Just landing on the page doesn't count, because the quality panel is already on screen on most desktops.
+     Time is measured from page load, so it includes logging in. */
+  const TASK_KEY = 'vrcoe-task-completed', TASK_DWELL = 1500;
+  let taskDone = (() => { try { return sessionStorage.getItem(TASK_KEY) === '1'; } catch (e) { return false; } })();
+  let taskObserver = null, taskScrolled = false, taskCleanup = [];
+  const taskTimers = new Map(), taskVisible = new Set();
+  const timeBucket = ms => { const sec = ms / 1000; return sec < 10 ? '0-10s' : sec < 30 ? '10-30s' : sec < 60 ? '30-60s' : '60s+'; };
+  function completeTask(via) {
+    if (taskDone || !me() || !location.hash.startsWith('#/avatar/')) return;
+    taskDone = true;
+    try { sessionStorage.setItem(TASK_KEY, '1'); } catch (e) { /* ignore */ }
+    stopTaskWatch();
+    try {
+      if (typeof window.clarity === 'function') {
+        window.clarity('set', 'time_to_complete', timeBucket(performance.now()));
+        window.clarity('set', 'completed_via', via);
+        window.clarity('event', 'completed');
+      }
+    } catch (e) { /* analytics is optional */ }
+  }
+  const startDwell = (key, via) => { if (!taskTimers.has(key)) taskTimers.set(key, setTimeout(() => completeTask(via), TASK_DWELL)); };
+  const stopDwell = key => { clearTimeout(taskTimers.get(key)); taskTimers.delete(key); };
+  function stopTaskWatch() {
+    if (taskObserver) taskObserver.disconnect(); taskObserver = null;
+    taskTimers.forEach(clearTimeout); taskTimers.clear(); taskVisible.clear();
+    taskCleanup.forEach(f => f()); taskCleanup = [];
+  }
+  function watchTask() {
+    stopTaskWatch();
+    if (taskDone || !me()) return;
+    taskScrolled = false;
+    const els = $$('[data-task]', app);
+    if ('IntersectionObserver' in window) {
+      taskObserver = new IntersectionObserver(entries => entries.forEach(en => {
+        const el = en.target;
+        if (en.isIntersecting) { taskVisible.add(el); if (taskScrolled) startDwell(el, el.dataset.task); }
+        else { taskVisible.delete(el); stopDwell(el); }
+      }), { threshold: 0.6 });
+      els.forEach(el => taskObserver.observe(el));
+    }
+    const startY = window.scrollY;
+    const onScroll = () => { if (!taskScrolled && Math.abs(window.scrollY - startY) > 40) { taskScrolled = true; taskVisible.forEach(el => startDwell(el, el.dataset.task)); } };
+    window.addEventListener('scroll', onScroll, { passive: true });
+    taskCleanup.push(() => window.removeEventListener('scroll', onScroll));
+    els.forEach(el => {
+      const key = 'hover:' + el.dataset.task;
+      const enter = () => startDwell(key, el.dataset.task + '_hover'), leave = () => stopDwell(key);
+      el.addEventListener('pointerenter', enter); el.addEventListener('pointerleave', leave);
+      taskCleanup.push(() => { el.removeEventListener('pointerenter', enter); el.removeEventListener('pointerleave', leave); });
+    });
+  }
+
   views.login = () => VARIANT === 'b' ? `
     <div class="login-wrap ab-b"><div class="ab-split">
       <section class="pitch" aria-labelledby="pitchTitle">
@@ -621,7 +678,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
       ${!showStats ? `<section class="panel perf"><h2>Performances</h2><div class="all-good">@${esc(owner.username)} keeps performance stats private.</div></section>` : `
       <section class="panel perf"><h2 style="margin-left:2%">Performances</h2>
         <div class="perf-inner">
-          <div class="panel inner"><h3>Overall Performance Rank/Features</h3>
+          <div class="panel inner" data-task="quality"><h3>Overall Performance Rank/Features</h3>
             <div class="platform-ranks">
               <div class="plat"><span class="pname">${ICONS.win} Windows</span>${rankPill(pr)}<span class="why">${why(v.pc, 'pc')}</span></div>
               <div class="plat"><span class="pname">${ICONS.and} Android</span>${rankPill(mr)}<span class="why">${why(v.mob, 'mob')}</span></div>
@@ -634,7 +691,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
 
           <div class="panel inner">
             <div class="panel-head" style="flex-wrap:wrap"><h3>What to fix first</h3>${platSeg('plat', av.plat)}</div>
-            ${!stats ? noBuild(own) : top.length ? `<ol class="priority-list">${top.map((x, i) => `<li><span class="num">${i + 1}</span><span><b>${x.s.label}</b>: ${statValue(x.s, x.v)} <span class="muted">/ ${limitText(x.s, av.plat)}</span><br><span class="tip">${x.r === 'strip' ? 'Not supported here, so it will be removed from this build.' : esc(x.s.fix || '')}</span></span>${x.r === 'strip' ? '<span class="rank na">Removed</span>' : rankPill(x.r)}</li>`).join('')}</ol>`
+            ${!stats ? noBuild(own) : top.length ? `<ol class="priority-list">${top.map((x, i) => `<li ${x.s.k === 'lights' ? 'data-task="lights"' : ''}><span class="num">${i + 1}</span><span><b>${x.s.label}</b>: ${statValue(x.s, x.v)} <span class="muted">/ ${limitText(x.s, av.plat)}</span><br><span class="tip">${x.r === 'strip' ? 'Not supported here, so it will be removed from this build.' : esc(x.s.fix || '')}</span></span>${x.r === 'strip' ? '<span class="rank na">Removed</span>' : rankPill(x.r)}</li>`).join('')}</ol>`
               : `<div class="all-good">Every stat is Good or better on ${av.plat === 'pc' ? 'PC' : 'Android/iOS'}. Nice work!</div>`}
           </div>
 
@@ -662,7 +719,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
     const color = r === 'strip' ? '#8a86a8' : r === -1 ? 'transparent' : `var(--${RANK_CLS[r]})`;
     const flag = r === 'strip' || r >= 3;
     const lt = limitText(s, plat);
-    return `<div class="stat ${s.key ? 'key' : ''} ${flag ? 'flag' : ''} ${r === 4 ? 'vp' : ''}">
+    return `<div class="stat ${s.key ? 'key' : ''} ${flag ? 'flag' : ''} ${r === 4 ? 'vp' : ''}" ${s.k === 'lights' ? 'data-task="lights"' : ''}>
       <span class="label">${s.label} <button class="q" data-tip="<b>${esc(s.label)}</b><br>${esc(s.tip)}${s.fix ? `<br><br><b>Tip:</b> ${esc(s.fix)}` : ''}" aria-label="What is ${esc(s.label)}?">?</button></span>
       <span class="val"><b>${statValue(s, v)}</b>${lt ? ` <span class="lim">/ ${lt}</span>` : ''} ${r === 'strip' ? '<span class="rank na" title="Removed on Android/iOS">Removed</span>' : typeof r === 'number' && r >= 0 ? rankBadge(r) : ''}</span>
       <span class="bar"><span style="width:${Math.max(ratio * 100, v ? 3 : 0)}%;background:${color}"></span></span></div>`;
@@ -943,7 +1000,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
     if (!loggedIn) state.session = null;
     document.body.classList.toggle('logged-out', !loggedIn);
     document.body.classList.toggle('is-dev', isDev());
-    closeSidebar(); hideTip(); closeUserMenu(); closeSearchDrop();
+    closeSidebar(); hideTip(); closeUserMenu(); closeSearchDrop(); stopTaskWatch();
     // Only a real page change plays the entrance animation; re-renders from clicks or typing don't.
     const entering = hash !== lastHash; lastHash = hash;
     app.classList.toggle('enter', entering); clearTimeout(enterTimer);
@@ -1015,6 +1072,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
       inp.addEventListener('input', () => { const pos = inp.selectionStart; app.innerHTML = views.docs(inp.value); mount('docs'); const n = $('#docSearch'); n.focus(); n.setSelectionRange(pos, pos); });
     }
     if (r === 'avatar') {
+      watchTask();
       $('#cmpA')?.addEventListener('change', e => { av.a = e.target.value; rerender(); });
       $('#cmpB')?.addEventListener('change', e => { av.b = e.target.value; rerender(); });
     }
@@ -1348,6 +1406,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
   const tipEl = document.createElement('div'); tipEl.className = 'tooltip'; tipEl.setAttribute('role', 'tooltip'); document.body.appendChild(tipEl);
   let tipFor = null;
   function showTip(el) {
+    const task = el.closest('[data-task]'); if (task) completeTask(task.dataset.task + '_tip');
     tipFor = el; tipEl.innerHTML = el.dataset.tip; tipEl.classList.add('show');
     const r = el.getBoundingClientRect(), tw = tipEl.offsetWidth, th = tipEl.offsetHeight;
     const x = Math.min(Math.max(8, r.left + r.width / 2 - tw / 2), innerWidth - tw - 8);
