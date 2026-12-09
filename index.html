@@ -14,6 +14,38 @@
         y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);
     })(window, document, "clarity", "script", "zpy9nav7ql");
   </script>
+  <!-- A/B test: each visitor gets Version A or B and keeps it on return visits.
+       Preview a version with ?variant=a or ?variant=b (previews don't change a visitor's saved version). -->
+  <script type="text/javascript">
+    (function () {
+      var KEY = 'vrcoe-ab-variant', COOKIE = 'vrcoe_ab';
+      var path = location.pathname.replace(/[^\/]*$/, '') || '/';
+      function valid(x) { return x === 'a' || x === 'b'; }
+      function read() {
+        try { var s = localStorage.getItem(KEY); if (valid(s)) return s; } catch (e) {}
+        var m = document.cookie.match(new RegExp('(?:^|; )' + COOKIE + '=([ab])'));
+        return m ? m[1] : null;
+      }
+      function remember(x) {
+        try { localStorage.setItem(KEY, x); } catch (e) {}
+        document.cookie = COOKIE + '=' + x + '; max-age=31536000; path=' + path + '; SameSite=Lax';
+      }
+      var preview = '';
+      try { preview = (new URLSearchParams(location.search).get('variant') || '').toLowerCase(); } catch (e) {}
+      var variant, source;
+      if (valid(preview)) { variant = preview; source = 'preview'; }
+      else {
+        variant = read();
+        if (valid(variant)) source = 'returning';
+        else { variant = Math.random() < 0.5 ? 'a' : 'b'; source = 'new'; }
+        remember(variant);
+      }
+      document.documentElement.setAttribute('data-variant', variant);
+      window.VRCOE_VARIANT = variant;
+      window.clarity('set', 'variant', variant.toUpperCase());
+      window.clarity('set', 'variant_source', source);
+    })();
+  </script>
 </head>
 <body>
   <div class="bg-stripes" aria-hidden="true"></div>

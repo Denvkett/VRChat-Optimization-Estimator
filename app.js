@@ -416,8 +416,27 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
   const views = {};
 
   /* ---- Logged-out cards (login / register / forgot share one look) ---- */
-  views.login = () => `
-    <div class="login-wrap"><form class="login-card" id="loginForm" novalidate>
+  /* A/B test: index.html picks 'a' or 'b' before the app loads (see the script in <head>). */
+  const VARIANT = window.VRCOE_VARIANT === 'b' ? 'b' : 'a';
+  /** Send a custom event to Microsoft Clarity, if it loaded. */
+  const track = name => { try { if (typeof window.clarity === 'function') window.clarity('event', name); } catch (e) { /* analytics is optional */ } };
+
+  views.login = () => VARIANT === 'b' ? `
+    <div class="login-wrap ab-b"><div class="ab-split">
+      <section class="pitch" aria-labelledby="pitchTitle">
+        <h1 id="pitchTitle">Find out if your avatar works on PC, Quest and iPhone.</h1>
+        <p>VRCOE turns your avatar's stats into a clear performance rank for every platform, then tells you what to fix first.</p>
+        <ul class="pitch-list">
+          <li>See your Windows, Android and iOS rank side by side</li>
+          <li>Get a “what to fix first” list in plain language</li>
+          <li>Compare versions to prove each change helped</li>
+        </ul>
+        <button class="btn demo-btn" type="button" data-action="demo-login">Try it with a sample avatar</button>
+        <div class="pitch-note">No account needed. Opens a sample creator's avatar.</div>
+      </section>
+      ${loginForm()}
+    </div></div>` : `<div class="login-wrap">${loginForm()}</div>`;
+  const loginForm = () => `<form class="login-card" id="loginForm" novalidate>
       <h1>Welcome to VRChat Optimization Estimator</h1>
       <div class="login-fields">
         <div class="field"><label for="lUser">Username or Email</label><input class="input" id="lUser" placeholder="Username or Email..." autocomplete="username"></div>
@@ -429,7 +448,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
       <button class="btn" type="button" data-action="vrc-login">VRChat Login</button>
       <div class="login-foot"><a href="#/forgot">Can't log in?</a><a href="#/register">Register</a></div>
       <div class="proto-note">Prototype accounts: <button type="button" class="linkish light" data-action="fill-login" data-u="Alex123_Creator">Alex123_Creator</button> or the developer account <button type="button" class="linkish light" data-action="fill-login" data-u="VRCOE_Dev">VRCOE_Dev</button>. Any password works for these.</div>
-    </form></div>`;
+    </form>`;
 
   views.register = () => `
     <div class="login-wrap"><form class="login-card" id="registerForm" novalidate>
@@ -1404,7 +1423,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
   }, true);
 
   /* ---------------- Delegated clicks ---------------- */
-  function logIn(u) { state.session = u.id; save(); location.hash = '#/dashboard'; route(); toast(`Welcome back, ${u.username}!`); }
+  function logIn(u, how, dest = '#/dashboard') { track(how); state.session = u.id; save(); location.hash = dest; route(); toast(`Welcome back, ${u.username}!`); }
   function logOutConfirm() { confirmModal('Log out?', 'You can log back in any time. Your avatars stay saved.', 'Log Out', () => { state.session = null; save(); av.id = null; location.hash = '#/dashboard'; route(); }); }
 
   document.addEventListener('click', e => {
@@ -1417,7 +1436,8 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
     const u = me();
     switch (act) {
       case 'close-modal': closeModal(); break;
-      case 'vrc-login': logIn(acct('a_alex')); break;
+      case 'vrc-login': logIn(acct('a_alex'), 'login_vrchat'); break;
+      case 'demo-login': logIn(acct('a_alex'), 'login_demo', '#/avatar/alex'); break;
       case 'fill-login': $('#lUser').value = t.dataset.u; $('#lPass').focus(); break;
       case 'logout': closeUserMenu(); logOutConfirm(); break;
 
@@ -1493,7 +1513,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
       const u = acctByName(name) || state.accounts.find(a => a.email.toLowerCase() === name.toLowerCase());
       if (!u) { err.innerHTML = 'No account with that username or email. <a href="#/register">Register?</a>'; return; }
       if (u.password && u.password !== p) { err.textContent = 'That password is incorrect.'; return; }
-      logIn(u);
+      logIn(u, 'login_form');
     }
     if (f.id === 'registerForm') {
       e.preventDefault();
@@ -1506,7 +1526,7 @@ On any avatar page, open **Compare platforms** to see your PC and Android/iOS st
       const nu = account({ id: uid('a_'), username: un, displayName: un, email: em, password: pw, created: todayISO() });
       state.accounts.push(nu);
       sendMessage(nu.id, 'VRCOE Team', 'Welcome to VRCOE!', 'Welcome aboard!\n\nStart by creating an avatar from the Projects tab. You can link an avatar ID from your VRChat account, or upload an FBX / .unitypackage file to get an estimate.', '#/doc/ranks');
-      logIn(nu);
+      logIn(nu, 'register');
     }
     if (f.id === 'forgotForm') {
       e.preventDefault();

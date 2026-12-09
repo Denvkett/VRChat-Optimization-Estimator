@@ -32,3 +32,17 @@ Open `index.html` in a browser. No server is needed.
 - Data is saved in your browser's local storage. **Settings → Prototype data → Reset** restores the sample data.
 - Sample accounts: `Alex123_Creator` (creator) and `VRCOE_Dev` (developer console). Any password works for these.
 - Performance limits follow VRChat's published performance-rank tables and are estimates. Check VRChat's official documentation before relying on them.
+
+## A/B test
+
+Each new visitor is randomly given **Version A** or **Version B** (50/50). The choice is saved in the browser (local storage, with a cookie as backup), so returning visitors see the same version.
+
+- **Version A:** the original login page.
+- **Version B:** the login page adds a panel explaining what VRCOE does, with a one-click **Try it with a sample avatar** button that opens a sample avatar without logging in.
+
+Preview either version with `?variant=a` or `?variant=b`, for example https://denvkett.github.io/VRChat-Optimization-Estimator/?variant=b. Previews don't change the visitor's saved version.
+
+Microsoft Clarity receives:
+- `variant`: `A` or `B`
+- `variant_source`: `new`, `returning` or `preview` (filter out `preview` when reading results)
+- events `login_demo`, `login_form`, `login_vrchat` and `register`, showing how each visitor got into the app
