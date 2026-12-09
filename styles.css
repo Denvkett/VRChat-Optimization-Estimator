@@ -334,6 +334,7 @@ table.cmp tr.row-vp td:first-child { box-shadow: inset 4px 0 0 var(--verypoor); 
   cursor: pointer; box-shadow: var(--shadow); font-size: 15px; transition: transform .15s, background .15s; line-height: 1.6;
 }
 .choice:hover { transform: translateY(-3px); background: #6B5BD6; }
+a.choice { text-decoration: none; display: block; }
 .choice strong { display: block; font-size: 17px; }
 .or-big { font-size: 22px; font-weight: 800; }
 .idform { max-width: 460px; margin: 0 auto; }
@@ -584,3 +585,43 @@ table.cmp tr.row-vp td:first-child { box-shadow: inset 4px 0 0 var(--verypoor); 
 }
 .sidebar .mobile-nav { display: none; flex-direction: column; gap: 4px; margin-top: 10px; border-top: 1px solid rgba(255,255,255,.3); padding-top: 10px; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* =========================================================
+   A/B test · Version B theme
+   Darker page background so the content panels pull the eye inward,
+   and lighter Performance Breakdown cards. Version A is unchanged.
+   ========================================================= */
+html[data-variant="b"] { --page-bg: #1E1A40; }
+html[data-variant="b"] body { background: var(--page-bg); }
+html[data-variant="b"] .bg-stripes {
+  background:
+    linear-gradient(135deg, transparent 0 62%, rgba(124,109,224,.14) 62% 72%, transparent 72% 80%, rgba(124,109,224,.22) 80%),
+    linear-gradient(135deg, rgba(124,109,224,.2) 0 9%, transparent 9% 15%, rgba(124,109,224,.1) 15% 22%, transparent 22%),
+    var(--page-bg);
+}
+html[data-variant="b"] .bg-stripes::before, html[data-variant="b"] .bg-stripes::after { background: rgba(195,178,253,.1); }
+
+/* Text that sits straight on the page background turns light; anything with its own surface keeps dark text. */
+html[data-variant="b"] main { color: var(--light); }
+html[data-variant="b"] .panel, html[data-variant="b"] .attention, html[data-variant="b"] .dev-note,
+html[data-variant="b"] .search.local, html[data-variant="b"] .seg, html[data-variant="b"] .tabs-row button,
+html[data-variant="b"] .dropzone, html[data-variant="b"] .section-title .count,
+html[data-variant="b"] .input, html[data-variant="b"] .textarea, html[data-variant="b"] .select { color: var(--ink); }
+html[data-variant="b"] .tabs-row button[aria-selected="true"], html[data-variant="b"] .seg button[aria-pressed="true"] { color: var(--light); }
+html[data-variant="b"] .muted, html[data-variant="b"] .subtitle, html[data-variant="b"] .empty { color: inherit; opacity: .78; }
+html[data-variant="b"] .crumbs { color: rgba(246,240,254,.8); }
+html[data-variant="b"] .crumbs a, html[data-variant="b"] .back-link { color: var(--accent); }
+html[data-variant="b"] .card.add-card { border-color: var(--accent); color: var(--accent); }
+html[data-variant="b"] .card.add-card:hover { background: rgba(195,178,253,.08); }
+html[data-variant="b"] .doc-body figcaption, html[data-variant="b"] .doc-meta { color: var(--accent); }
+html[data-variant="b"] .doc-body table { background: var(--light); color: var(--ink); border-radius: 8px; overflow: hidden; }
+html[data-variant="b"] .doc-body a { color: var(--accent); }
+html[data-variant="b"] .pitch { border: 1px solid rgba(195,178,253,.35); }
+
+/* Lighter Performance Breakdown cards */
+html[data-variant="b"] .stat { background: var(--light); color: var(--ink); box-shadow: 0 2px 5px rgba(13,12,36,.18); }
+html[data-variant="b"] .stat .lim { opacity: .7; }
+html[data-variant="b"] .stat .q { border-color: var(--ink-soft) !important; color: var(--ink-soft) !important; }
+html[data-variant="b"] .stat .bar { background: rgba(13,12,36,.12); }
+html[data-variant="b"] .stat.flag { background: #FBE3E7; }
+html[data-variant="b"] .stat.vp { background: #F6C9D2; box-shadow: inset 3px 0 0 var(--verypoor), 0 2px 5px rgba(13,12,36,.18); }

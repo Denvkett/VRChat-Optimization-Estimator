@@ -39,6 +39,7 @@ Each new visitor is randomly given **Version A** or **Version B** (50/50). The c
 
 - **Version A:** the original login page.
 - **Version B:** the login page adds a panel explaining what VRCOE does, with a one-click **Try it with a sample avatar** button that opens a sample avatar without logging in.
+  Version B also uses a darker page background throughout the site, so the content panels draw the eye inward, and lighter Performance Breakdown cards.
 
 Preview either version with `?variant=a` or `?variant=b`, for example https://denvkett.github.io/VRChat-Optimization-Estimator/?variant=b. Previews don't change the visitor's saved version.
 
